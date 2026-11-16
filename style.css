@@ -64,10 +64,22 @@ html.th-clean .di-opt.di-sym[aria-pressed="true"] { color: var(--c-t1, var(--for
   -webkit-mask: var(--di-kit) center / contain no-repeat; mask: var(--di-kit) center / contain no-repeat; }
 .srow .avatar.di-sym { color: var(--muted-foreground); }
 .srow[aria-current="true"] .avatar.di-sym { color: var(--foreground); }
-/* Clean hides the avatar of a list row; the outline sign of a specialist or a direction stays, in the room of the theme's own 24 px avatar */
-html.th-clean .list .srow .nm:has(> .avatar.di-sym, > .avatar.di-pic) { display: flex; align-items: center; gap: 8px; }
-html.th-clean .list .srow .nm > .avatar.di-sym { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px;
+/* Clean without "Chat avatars" hides the avatar of a list row; the outline sign of a specialist or a direction stays, in the room of the theme's own 24 px avatar */
+html.th-clean:not(.th-clean-av) .list .srow .nm:has(> .avatar.di-sym, > .avatar.di-pic) { display: flex; align-items: center; gap: 8px; }
+html.th-clean:not(.th-clean-av) .list .srow .nm > .avatar.di-sym { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px;
   font-size: 16px; line-height: 1; color: var(--c-t2, var(--muted-foreground)); }
-html.th-clean .list .srow[aria-current="true"] .nm > .avatar.di-sym { color: var(--c-t1, var(--foreground)); }
+html.th-clean:not(.th-clean-av) .list .srow[aria-current="true"] .nm > .avatar.di-sym { color: var(--c-t1, var(--foreground)); }
 /* an avatar in the list row (picked, or the theme's one of a specialist): the same 24 px place and corner as the outline sign, whose glyph is 20 px in it */
-html.th-clean .list .srow .nm > .avatar.di-pic { display: inline-block; flex: none; width: 24px; height: 24px; border-radius: 6px; background: center / cover no-repeat; }
+html.th-clean:not(.th-clean-av) .list .srow .nm > .avatar.di-pic { display: inline-block; flex: none; width: 24px; height: 24px; border-radius: 6px; background: center / cover no-repeat; }
+/* Clean with "Chat avatars" (html.th-clean-av: the core Look option, on by default since hub 1.9.4; themes on the Clean layout get it too):
+   the core puts the row icon into a frame of its own (.txt::before, sizes --av and --ic), wipes the background of the icon (!important)
+   and gives a direction a compass tile instead of its icon. Our picked or theme picture and the outline sign stand in that frame;
+   a direction keeps its own sign and the compass goes. One class more than the core selector; the picture comes in --di-pic (main.js),
+   because the inline background-image loses to the core !important */
+html.th-clean.th-clean-av #list .srow[data-clean-k] .nm > .avatar.di-pic { display: block; font-size: 0; color: transparent;
+  background: var(--di-pic) center / cover no-repeat !important; }
+html.th-clean.th-clean-av #list .srow[data-clean-k] .nm > .avatar.di-sym { display: grid; place-items: center; font-size: var(--ic); line-height: 1;
+  color: var(--c-t2, var(--muted-foreground)); }
+html.th-clean.th-clean-av #list .srow[data-clean-k][aria-current="true"] .nm > .avatar.di-sym { color: var(--c-t1, var(--foreground)); }
+html.th-clean.th-clean-av #list .srow[data-clean-k] .nm > .avatar.di-sym > :is(.di-svg, .di-mask) { width: var(--ic); height: var(--ic); vertical-align: 0; }
+html.th-clean.th-clean-av #list .srow[data-clean-tile] .nm:has(> .avatar:is(.di-sym, .di-pic))::before { content: none; }

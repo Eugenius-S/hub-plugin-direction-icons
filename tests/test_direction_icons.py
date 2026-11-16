@@ -16,6 +16,16 @@ def read(name):
         return f.read()
 
 
+def run_node(node, prog):
+    """Run a program in node from a file, not `node -e`: main.js is longer than a Windows command line (32 KB)."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "run.js")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(prog)
+        return subprocess.run([node, path], capture_output=True, text=True, encoding="utf-8")
+
+
 def node_eval(lang, code):
     """Run the STR table and t() from main.js in node for a given hub.lang; `code` is a JS expression, result as JSON."""
     node = shutil.which("node")
@@ -24,7 +34,7 @@ def node_eval(lang, code):
     js = read("main.js")
     src = js[js.index("const STR = {"):js.index("\n", js.index("const groupTitle"))]
     prog = f"const hub = {{ lang: {json.dumps(lang)} }};\n{src}\nconsole.log(JSON.stringify({code}));"
-    r = subprocess.run([node, "-e", prog], capture_output=True, text=True, encoding="utf-8")
+    r = run_node(node, prog)
     if r.returncode:
         raise AssertionError(r.stderr)
     return json.loads(r.stdout)
@@ -225,12 +235,29 @@ class CleanAvatars(unittest.TestCase):
     def test_clean_shows_the_outline_symbol_in_the_list_again(self):
         # 02.11: clean.css hides `.list .srow .nm > .avatar` (only the Hub row is its exception), so the list had no icons
         css = read("style.css")
-        rule = re.search(r"html\.th-clean \.list \.srow \.nm > \.avatar\.di-sym \{([^}]*)\}", css)
+        rule = re.search(r"html\.th-clean:not\(\.th-clean-av\) \.list \.srow \.nm > \.avatar\.di-sym \{([^}]*)\}", css)
         self.assertIsNotNone(rule)                                # one class more than the theme's own selector, no !important
         self.assertIn("display: inline-flex", rule.group(1))
         self.assertIn("var(--c-t2, var(--muted-foreground))", rule.group(1))   # the gray of the theme, not our own palette
         self.assertNotIn("!important", rule.group(1))             # the picker rules above have it, the row does not need it
-        self.assertIn("html.th-clean .list .srow .nm:has(> .avatar.di-sym, > .avatar.di-pic)", css)
+        self.assertIn("html.th-clean:not(.th-clean-av) .list .srow .nm:has(> .avatar.di-sym, > .avatar.di-pic)", css)
+
+    def test_with_chat_avatars_the_sign_stands_in_the_core_frame(self):
+        # 16.11 (hub 1.9.4): the core Clean "Chat avatars" (html.th-clean-av, on by default; ios-themes 1.1 is on the Clean layout too)
+        # wipes the row icon background with !important and hides a direction icon under a compass tile: pictures and signs were gone
+        css, js = read("style.css"), read("main.js")
+        core = "html.th-clean.th-clean-av #list .srow[data-clean-k] .nm > .avatar"     # the core selector, one class more wins
+        pic = re.search(re.escape(core + ".di-pic") + r" \{([^}]*)\}", css)
+        self.assertIsNotNone(pic)
+        self.assertIn("background: var(--di-pic) center / cover no-repeat !important", pic.group(1))
+        self.assertIn("display: block", pic.group(1))                               # over the core display:none of a direction
+        sym = re.search(re.escape(core + ".di-sym") + r" \{([^}]*)\}", css)
+        self.assertIsNotNone(sym)
+        self.assertIn("display: grid", sym.group(1))
+        self.assertIn("var(--c-t2, var(--muted-foreground))", sym.group(1))
+        self.assertIn("html.th-clean.th-clean-av #list .srow[data-clean-tile] .nm:has(> .avatar:is(.di-sym, .di-pic))::before { content: none; }", css)
+        self.assertIn('av.style.setProperty("--di-pic", pic)', js)                 # the inline picture loses to !important: the rule reads it
+        self.assertIn('av.style.removeProperty("--di-pic")', js)
 
     def test_the_theme_picture_is_replaced_only_where_the_theme_drew_it(self):
         js = read("main.js")
@@ -276,7 +303,7 @@ def node_run(body):
         + js + "\nhub = { url: (f) => f, snapshot: () => ({ sessions: [] }), redraw() {} };\n"
         "avatars = ['a.png', 'b.png', 'base-1.png']; symbols = [{ title: 'x', icons: [{ n: 'house', d: 'M0' }, { n: 'doc.text', d: 'M1' }] }];\n"
         "repaint = () => {};\n" + body)
-    r = subprocess.run([node, "-e", prog], capture_output=True, text=True, encoding="utf-8")
+    r = run_node(node, prog)
     if r.returncode:
         raise AssertionError(r.stderr)
     return json.loads(r.stdout)
@@ -309,7 +336,7 @@ class PickOneSign(unittest.TestCase):
     def test_the_picked_avatar_stands_in_the_list_row(self):
         js, css = read("main.js"), read("style.css")
         self.assertIn('av.className = "avatar di-pic"', js)
-        self.assertRegex(css, r"html\.th-clean \.list \.srow \.nm > \.avatar\.di-pic \{[^}]*width: 24px")
+        self.assertRegex(css, r"html\.th-clean:not\(\.th-clean-av\) \.list \.srow \.nm > \.avatar\.di-pic \{[^}]*width: 24px")
 
     def test_a_specialist_shows_the_theme_picture_in_the_list_a_direction_the_outline(self):
         """02.11 (d463226): Clean shows monsters for specialists and gray outline icons for directions."""
@@ -332,7 +359,7 @@ class PickOneSign(unittest.TestCase):
 
     def test_the_outline_glyph_of_the_list_is_a_little_smaller(self):
         css = read("style.css")
-        rule = re.search(r"html\.th-clean \.list \.srow \.nm > \.avatar\.di-sym \{([^}]*)\}", css)
+        rule = re.search(r"html\.th-clean:not\(\.th-clean-av\) \.list \.srow \.nm > \.avatar\.di-sym \{([^}]*)\}", css)
         self.assertIsNotNone(rule)
         self.assertIn("font-size: 16px", rule.group(1))
 
@@ -358,7 +385,7 @@ class ThemeLook(unittest.TestCase):
                 "setSettings({ hop: false }); out.push(settings().color);"
                 "setSettings({ color: '#e5484d' }); out.push(settings().color);"
                 "console.log(JSON.stringify(out));")
-        r = subprocess.run([node, "-e", prog], capture_output=True, text=True, encoding="utf-8")
+        r = run_node(node, prog)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout), ["", "", "#e5484d"])
 
@@ -396,7 +423,7 @@ class ThemeLook(unittest.TestCase):
         man = json.loads(read("hub-plugin.json"))
         self.assertLessEqual(len(man["description"]), 300)
         self.assertLessEqual(len(man["i18n"]["ru"]["description"]), 300)
-        self.assertEqual(man["version"], "1.14.2")
+        self.assertEqual(man["version"], "1.14.3")
 
 
 class Languages(unittest.TestCase):
@@ -450,13 +477,13 @@ class PickerScroll(unittest.TestCase):
                 return found[-1]
         return None
 
-    def run_page(self):
+    def run_page(self, page="scroll.html"):
         import functools
         import http.server
         import tempfile
         import threading
         import time
-        chrome = self.chrome()
+        chrome = PickerScroll.chrome()
         if not chrome:
             raise unittest.SkipTest("no chrome-headless-shell")
         got = []
@@ -473,8 +500,9 @@ class PickerScroll(unittest.TestCase):
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         try:
             with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as prof:   # Chrome may still write as it dies
-                proc = subprocess.Popen([chrome, "--no-sandbox", f"--user-data-dir={prof}", "--window-size=800,700",
-                                         f"http://127.0.0.1:{srv.server_address[1]}/tests/page/scroll.html"],
+                head = [] if "headless" in os.path.basename(chrome) else ["--headless=new"]   # a full Chrome from HUB_TEST_CHROME
+                proc = subprocess.Popen([chrome, *head, "--no-sandbox", f"--user-data-dir={prof}", "--window-size=800,700",
+                                         f"http://127.0.0.1:{srv.server_address[1]}/tests/page/{page}"],
                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 try:
                     end = time.time() + 40
@@ -496,6 +524,26 @@ class PickerScroll(unittest.TestCase):
         self.assertGreater(out["before"], 100, out)               # the harness did scroll the picker
         self.assertTrue(out["stillOpen"], out)
         self.assertEqual(out["after"], out["before"], out)
+
+
+
+class CleanChatAvatars(unittest.TestCase):
+    """16.11 (hub 1.9.4): the core Clean "Chat avatars" frame. A real page in headless Chrome with a copy of the core rules: the
+    picked picture and the outline sign of a direction are seen in the frame, and with the option off the old 24 px place stays."""
+
+    def test_the_picture_and_the_sign_are_seen_with_and_without_chat_avatars(self):
+        out = PickerScroll.run_page(self, "clean-av.html")
+        self.assertNotIn("error", out)
+        av, plain = out["av"], out["plain"]
+        self.assertIn("avatars/", av["picture"], av)              # the core background:none !important does not wipe it
+        self.assertTrue(av["pictureShown"], av)
+        self.assertEqual(av["pictureWidth"], "16px", av)          # the size of the core frame
+        self.assertTrue(av["sign"] and av["signShown"], av)       # a direction keeps its sign, not the core compass tile
+        self.assertEqual(av["signWidth"], "12px", av)             # the icon size of the frame (--ic)
+        self.assertEqual(av["compass"], "none", av)
+        self.assertIn("avatars/", plain["picture"], plain)
+        self.assertEqual(plain["pictureWidth"], "24px", plain)
+        self.assertTrue(plain["signShown"], plain)
 
 
 if __name__ == "__main__":

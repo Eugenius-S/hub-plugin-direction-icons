@@ -337,6 +337,7 @@ function paintRow(root) {
   if (pic) {   // the picked avatar (a specialist: the theme's one) stands in the row as in the header
     av.className = "avatar di-pic";
     av.style.backgroundImage = pic;
+    av.style.setProperty("--di-pic", pic);   // Clean "Chat avatars" wipes the background with !important: style.css takes the picture from here
     av.style.color = "";
     av.removeAttribute("role");
     av.removeAttribute("aria-label");
@@ -344,6 +345,7 @@ function paintRow(root) {
   } else if (root.dataset.icon) {
     av.className = "avatar";   // not a theme sign (kit-img): it will not become a picture
     av.style.backgroundImage = "";
+    av.style.removeProperty("--di-pic");
     av.removeAttribute("role");
     av.removeAttribute("aria-label");
     paintIcon(av, name, kind, root.dataset.base);
