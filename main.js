@@ -568,10 +568,12 @@ function paintSettings(root) {
   root.replaceChildren(...rows);
 }
 
-// API 1.14: a block in the "Theme" tab, 1.13: in "Settings" (a tab of its own wrapped to the second line);
-// earlier: a tab of its own
+// A block in the "Theme" tab needs addOptions with render and tab: an addition of this hub's build, marked by the capability
+// iconThemes (it came in with them). The shared hub (1.9.4 and later) takes only checkboxes in addOptions and would refuse the
+// block with an error under "Plugins": there, and on an old hub, the block is a tab of its own in "Settings"
 const api = (minor) => { const [a, b] = String(hub.api || "1.1").split(".").map(Number); return a > 1 || (a === 1 && b >= minor); };
-const blockInSettings = () => api(13), inTheme = () => api(14);
+const ownBlock = () => hub.capabilities?.iconThemes === 1;
+const blockInSettings = () => ownBlock() && api(13), inTheme = () => ownBlock() && api(14);
 const drawSettings = (root) => { if (!root.contains(document.activeElement)) paintSettings(root); };
 
 export default function register(h) {

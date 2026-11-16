@@ -101,7 +101,7 @@ class Symbols(unittest.TestCase):
         js = read("main.js")
         self.assertIn('hub.addOptions({ title: t("icons")', js)
         self.assertIn('hub.addSettings({ id: "direction-icons", title: t("icons")', js)
-        self.assertIn('blockInSettings = () => api(13)', js)
+        self.assertIn('blockInSettings = () => ownBlock() && api(13)', js)
         self.assertIn('tab: "theme"', js)                               # settings are in the theme tab (1.14)
         self.assertIn('kind === "agent" || kind === "direction" || kind === "hub"', js)    # editable, the hub too
         self.assertIn('s.kind === "hub" ? "hub"', js)
@@ -525,6 +525,24 @@ class PickerScroll(unittest.TestCase):
         self.assertTrue(out["stillOpen"], out)
         self.assertEqual(out["after"], out["before"], out)
 
+
+
+class SharedCore(unittest.TestCase):
+    """The "Icon theme" block on the shared hub of 1.9.4 (no addOptions with render) is a tab of its own in Settings, not
+    an error under "Plugins"; on this hub's build (capability iconThemes) it stays in the Theme tab, as before. A page in
+    headless Chrome with two stand-ins of the page API."""
+
+    def test_the_block_has_a_place_on_both_cores(self):
+        out = PickerScroll().run_page("core.html")
+        rel, loc = out["release"], out["local"]
+        self.assertNotIn("error", rel)
+        self.assertNotIn("error", loc)
+        self.assertEqual(rel["problems"], [], rel)                              # the shared hub refused nothing
+        self.assertEqual(rel["settings"], {"id": "direction-icons", "render": True}, rel)
+        self.assertIsNone(rel["options"], rel)
+        self.assertEqual(loc["options"], {"tab": "theme", "render": True}, loc)  # this hub's build: as before
+        self.assertIsNone(loc["settings"], loc)
+        self.assertEqual(loc["problems"], [], loc)
 
 
 class CleanChatAvatars(unittest.TestCase):
